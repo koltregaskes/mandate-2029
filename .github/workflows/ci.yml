@@ -5,7 +5,6 @@ name: CI
 on:
   pull_request:
   push:
-    branches-ignore: [main]
 
 permissions:
   contents: read
@@ -16,7 +15,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Syntax check, headless boot
+    name: Syntax check, tests, headless boot
     # Pinned: Playwright 1.59 has no browser build for ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -32,6 +31,8 @@ jobs:
           for f in app.js scripts/*.js scripts/*.mjs; do
             node --check "$f"
           done
+      - name: Launcher tests
+        run: npm test
       - name: Install Playwright and headless Chromium (CI only, not a repo dependency)
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.59.1
@@ -39,4 +40,4 @@ jobs:
       - name: Headless boot smoke (fails on console or page errors)
         env:
           PLAYWRIGHT_PREFIX: ${{ runner.temp }}/pw
-        run: node scripts/ci-smoke.mjs . --selector=.app-container
+        run: node scripts/ci-smoke.mjs .

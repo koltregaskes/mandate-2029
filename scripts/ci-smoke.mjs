@@ -2,9 +2,10 @@
 //
 // Serves a built folder over a throwaway local HTTP server, loads it in
 // headless Chromium with Playwright and fails if the page logs a console
-// error, throws an uncaught error, or a same-origin request fails.
+// error, throws an uncaught error, a same-origin request fails, or one turn of
+// the game cannot be played.
 //
-// Usage: node scripts/ci-smoke.mjs [dir=dist] [--wait=ms] [--selector=css]
+// Usage: node scripts/ci-smoke.mjs [dir=dist] [--wait=ms]
 // Env:   PLAYWRIGHT_PREFIX    folder that holds node_modules/playwright, when
 //                             Playwright is not a dependency of this repo.
 //        SMOKE_CHROMIUM_PATH  optional Chromium executable to use instead of
@@ -22,7 +23,6 @@ const flag = (name, fallback) => {
 };
 const root = path.resolve(args.find((a) => !a.startsWith("--")) ?? "dist");
 const waitMs = Number(flag("wait", "5000"));
-const selector = flag("selector", "canvas");
 
 const requireFrom = createRequire(
   process.env.PLAYWRIGHT_PREFIX
@@ -99,12 +99,19 @@ try {
   if (!response?.ok()) problems.push(`index returned HTTP ${response?.status()}`);
   await page.waitForTimeout(waitMs);
 
-  if (selector && selector !== "none") {
-    const count = await page.locator(selector).count();
-    if (count === 0) problems.push(`expected at least one "${selector}" element after boot, found none`);
-  }
+  // Play one turn. The page's static HTML already holds the layout and these
+  // buttons, so only a running app.js can close the title screen and move the date.
+  await page.click("#continueGameBtn", { timeout: 15_000 });
+  await page.locator("#titleScreen").waitFor({ state: "hidden", timeout: 15_000 });
+  const month = await page.textContent("#currentDate");
+  await page.click("#nextTurnBtn", { timeout: 15_000 });
+  await page.waitForFunction((was) => document.querySelector("#currentDate").textContent !== was, month, { timeout: 15_000 });
+  console.log(`Played one turn from ${month} to ${await page.textContent("#currentDate")}`);
+  await page.waitForTimeout(1000);
   const title = await page.title();
   console.log(`Loaded ${origin}/ from ${root} (title: "${title}")`);
+} catch (error) {
+  problems.push(`could not play a turn: ${error.message.split("\n")[0]}`);
 } finally {
   await browser.close();
   server.close();
