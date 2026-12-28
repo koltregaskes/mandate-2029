@@ -4,11 +4,15 @@ Narrative-heavy political strategy prototype about governing Britain through cri
 
 ## Run locally
 
-Start a static server in this folder, then open `http://localhost:8011`.
+With Node.js 18 or later installed, run this one command from a fresh clone:
 
 ```bash
-python -m http.server 8011
+npm start
 ```
+
+Then open `http://127.0.0.1:8011/`. No Python, npm install, downloaded assets or additional packages are needed. This uses the existing loopback-only review launcher on its existing port; it does not open a browser automatically. Stop it with Ctrl+C.
+
+For a socket-free launcher check, run `npm test`.
 
 ## How to play
 
@@ -23,6 +27,19 @@ python -m http.server 8011
 - Use the regional swingboard to spot strongholds, vulnerable territory, and rough seat paths.
 - Spend one private cabinet briefing a month to pull a restless minister back into line.
 - Save progress locally or reset for a fresh government at any time.
+
+## How to finish
+
+The term ends on election day. It can also end early if repeated low-approval warnings bring the government down in a vote of no confidence.
+
+On election night the seat result is the verdict:
+
+- 326 seats or more is a majority, and the government wins outright.
+- 290 to 325 seats is a minority government. You are still in office.
+- 221 to 289 seats is a hung parliament.
+- 220 seats or fewer is a defeat.
+
+Choose New Government on the result starts a new term. That button stays on screen even when the result is taller than the window.
 
 ## Controls
 
