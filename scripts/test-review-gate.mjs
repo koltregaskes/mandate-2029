@@ -41,6 +41,8 @@ const HOSTED = "https://koltregaskes.github.io/mandate-2029/";
 const LOCAL = "http://localhost:8011/";
 // The Long Campaign opens in August 2027; the run-in and result presets jump to 2029.
 const OPENING = "August 2027";
+const RESULT_DATE = "August 2029";
+const RESULT_TITLE = "Minority Government";
 
 async function serve(route) {
   const url = new URL(route.request().url());
@@ -63,7 +65,7 @@ const browser = await chromium.launch({
 });
 const results = [];
 
-async function check(name, base, query, { devFlag = false, expectResult, expectDate }) {
+async function check(name, base, query, { devFlag = false, expectResult, expectDate, expectTitle }) {
   const context = await browser.newContext();
   await context.route(`${new URL(HOSTED).origin}/**`, serve);
   await context.route(`${new URL(LOCAL).origin}/**`, serve);
@@ -77,12 +79,18 @@ async function check(name, base, query, { devFlag = false, expectResult, expectD
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(base + query, { waitUntil: "load" });
   await page.waitForTimeout(1500);
-  const state = await page.evaluate(() => ({
-    modalVisible: !document.getElementById("electionModal")?.classList.contains("hidden"),
-    title: document.getElementById("electionResultTitle")?.textContent?.trim(),
-    date: document.getElementById("currentDate")?.textContent?.trim(),
-  }));
-  const pass = state.modalVisible === expectResult
+  const state = await page.evaluate(() => {
+    const modal = document.getElementById("electionModal");
+    return {
+      modalExists: Boolean(modal),
+      modalVisible: Boolean(modal) && !modal.classList.contains("hidden"),
+      title: document.getElementById("electionResultTitle")?.textContent?.trim(),
+      date: document.getElementById("currentDate")?.textContent?.trim(),
+    };
+  });
+  const pass = state.modalExists   // a missing modal must fail, not count as hidden or shown
+    && state.modalVisible === expectResult
+    && (expectTitle === undefined || state.title === expectTitle)
     && (expectDate === undefined || state.date === expectDate)
     && errors.length === 0;
   results.push({ name, pass, ...state, errors: errors.length });
@@ -91,13 +99,13 @@ async function check(name, base, query, { devFlag = false, expectResult, expectD
 
 await check("hosted: ?state=result does not skip to the result", HOSTED, "?autostart=1&review=1&state=result", { expectResult: false, expectDate: OPENING });
 await check("hosted: ?state=run-in does not apply the late preset", HOSTED, "?autostart=1&review=1&state=run-in", { expectResult: false, expectDate: OPENING });
-await check("hosted + dev flag: review result still works", HOSTED, "?autostart=1&review=1&state=result", { devFlag: true, expectResult: true });
-await check("localhost: review result still works", LOCAL, "?autostart=1&review=1&state=result", { expectResult: true });
+await check("hosted + dev flag: review result still works", HOSTED, "?autostart=1&review=1&state=result", { devFlag: true, expectResult: true, expectDate: RESULT_DATE, expectTitle: RESULT_TITLE });
+await check("localhost: review result still works", LOCAL, "?autostart=1&review=1&state=result", { expectResult: true, expectDate: RESULT_DATE, expectTitle: RESULT_TITLE });
 await check("hosted: normal play boots with no result", HOSTED, "?autostart=1", { expectResult: false, expectDate: OPENING });
 
 await browser.close();
 for (const r of results) {
-  console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}  (result modal ${r.modalVisible ? "shown" : "hidden"}, date "${r.date}", page errors ${r.errors})`);
+  console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}  (result modal ${!r.modalExists ? "missing" : r.modalVisible ? "shown" : "hidden"}, date "${r.date}", page errors ${r.errors})`);
 }
 const failed = results.filter((r) => !r.pass).length;
 console.log(`${results.length - failed} of ${results.length} passed`);
