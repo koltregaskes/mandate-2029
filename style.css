@@ -2928,6 +2928,9 @@ body[data-reduced-motion="true"] *::after {
     grid-template-rows: auto auto auto;
     gap: var(--space-12);
     text-align: center;
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
   }
 }
 
@@ -3001,6 +3004,20 @@ body[data-reduced-motion="true"] *::after {
   }
 
   .title-screen__content {
+    padding: var(--space-20);
+  }
+}
+
+@media (max-height: 700px) {
+  .title-screen {
+    place-items: start center;
+    overflow-y: auto;
+    padding-top: var(--space-16);
+    padding-bottom: var(--space-16);
+  }
+
+  .title-screen__content {
+    grid-template-columns: 1fr;
     padding: var(--space-20);
   }
 }
